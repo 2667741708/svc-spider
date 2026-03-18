@@ -37,6 +37,23 @@ interface ConnectionContext {
 const activeConnections: Map<string, ConnectionContext> = new Map();
 
 /**
+ * 提供资源管理器中特殊的颜色和徽章，用以区分本地文件和远程挂载的文件
+ */
+class SvcFileDecorationProvider implements vscode.FileDecorationProvider {
+    provideFileDecoration(uri: vscode.Uri): vscode.ProviderResult<vscode.FileDecoration> {
+        // 对于 svc:// 或者确认为 /tmp/svc_mounts 挂载点的 file://，赋予特殊标记和颜色
+        if (uri.scheme === 'svc' || (uri.scheme === 'file' && uri.fsPath.includes('/tmp/svc_mounts/'))) {
+            return {
+                badge: '☁️',
+                tooltip: 'SVC 远程节点文件',
+                color: new vscode.ThemeColor('gitDecoration.untrackedResourceForeground') // 采用显眼的颜色
+            };
+        }
+        return undefined;
+    }
+}
+
+/**
  * [修改说明 v0.2.0 / Change Note v0.2.0]
  * 基准版本：v0.1.9 extension.ts
  * 修改内容：新增 mountPoint 持久化字段
@@ -142,6 +159,10 @@ export async function activate(context: vscode.ExtensionContext) {
         isReadonly: false
     }));
     outputChannel.appendLine('✅ 已注册 svc:// 虚拟文件系统提供程序（回退用）');
+
+    // 注册 FileDecorationProvider 赋予远程文件夹独特颜色标记
+    context.subscriptions.push(vscode.window.registerFileDecorationProvider(new SvcFileDecorationProvider()));
+    outputChannel.appendLine('✅ 已注册远程文件颜色区分模块 (FileDecorationProvider)');
 
     try {
         // ── 第三步：注册服务器监控视图 ───────────────────────────────────────────────────────────

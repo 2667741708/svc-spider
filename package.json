@@ -217,7 +217,7 @@
       "explorer/context": [
         {
           "command": "svc.copyRemotePath",
-          "when": "resourceScheme == svc || resourceScheme == file",
+          "when": "resourceScheme == svc || (resourceScheme == file && resourcePath =~ /.*tmp.svc_mounts.*/i)",
           "group": "6_copypath@1"
         }
       ]
