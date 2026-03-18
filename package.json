@@ -2,7 +2,7 @@
   "name": "svc-spider",
   "displayName": "SVC Spider - Server Virtual Connection Web",
   "description": "Like a cute spider weaving a multi-server web! 同时挂载多台远程服务器，像蜘蛛结网一样扩展AI编程助手的上下文，告别多窗口切换地狱。",
-  "version": "0.2.4",
+  "version": "0.4.1",
   "license": "MIT",
   "publisher": "2667741708",
   "engines": {
@@ -39,12 +39,14 @@
         {
           "id": "svcServers",
           "name": "服务器列表",
-          "contextualTitle": "SVC 服务器"
+          "contextualTitle": "SVC 服务器",
+          "icon": "media/spider-icon.svg"
         },
         {
           "id": "svcMonitor",
           "name": "服务器状态监控",
-          "contextualTitle": "GPU / CPU / 进程"
+          "contextualTitle": "GPU / CPU / 进程",
+          "icon": "media/spider-icon.svg"
         }
       ]
     },
@@ -147,14 +149,24 @@
       {
         "command": "svc.connectWithServer",
         "title": "SVC: 直连此服务器并挂载"
+      },
+      {
+        "command": "svc.createStableWorkspace",
+        "title": "SVC: 初始化稳定 AI 实验工作区 (Init Stable Workspace)",
+        "icon": "$(save-all)"
       }
     ],
     "menus": {
       "view/title": [
         {
+          "command": "svc.createStableWorkspace",
+          "when": "view == svcServers",
+          "group": "navigation@1"
+        },
+        {
           "command": "svc.addServer",
           "when": "view == svcServers",
-          "group": "navigation"
+          "group": "navigation@2"
         },
         {
           "command": "svc.refreshServers",

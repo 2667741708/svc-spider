@@ -125,6 +125,17 @@ function saveConnectionState(context: vscode.ExtensionContext): void {
         workspaceUri: conn.workspaceUri
     }));
     context.workspaceState.update('svc.activeConnections', snapshot);
+
+    // [新增 v0.4.0] 防断链护城河 - 全局挂载映射池
+    // Global Mount Registry for auto-restore after workspace creation
+    const registry = context.globalState.get<{[mountPoint: string]: any}>('svc.mountRegistry', {});
+    snapshot.forEach(conn => {
+        registry[conn.mountPoint] = {
+            server: conn.server,
+            remotePath: conn.remotePath
+        };
+    });
+    context.globalState.update('svc.mountRegistry', registry);
 }
 
 /**
@@ -140,6 +151,8 @@ async function restoreConnectionState(
     outputChannel: vscode.OutputChannel
 ): Promise<void> {
     const snapshot = context.workspaceState.get<any[]>('svc.activeConnections', []);
+    const handledUris = new Set<string>();
+
     for (const item of snapshot) {
         // 检查对应的 workspace folder 是否仍在工作区中
         // Check if the corresponding workspace folder still exists
@@ -147,6 +160,8 @@ async function restoreConnectionState(
             f => f.uri.toString() === item.workspaceUri
         );
         if (!isActive) { continue; }
+
+        handledUris.add(item.workspaceUri);
 
         try {
             // 通过 sshfs 重新挂载（如果挂载点仍然活跃则复用）
@@ -164,9 +179,48 @@ async function restoreConnectionState(
                 mountPoint,
                 workspaceUri: item.workspaceUri
             });
-            outputChannel.appendLine(`🔄 已恢复连接状态: ${item.server.name} -> ${item.remotePath} (挂载点: ${mountPoint})`);
+            outputChannel.appendLine(`🔄 已恢复工作区记录连接: ${item.server.name} -> ${item.remotePath} (挂载点: ${mountPoint})`);
         } catch (error) {
             outputChannel.appendLine(`⚠️ 恢复连接失败 (${item.server.name}): ${error}`);
+        }
+    }
+
+    // [新增 v0.4.0] 极致自愈：全局跨级自检重连
+    // Precision Auto-Restore via Global Registry
+    // Handles cases where a new stable .code-workspace is opened without a snapshot
+    const registry = context.globalState.get<{[mountPoint: string]: any}>('svc.mountRegistry', {});
+    if (vscode.workspace.workspaceFolders) {
+        for (const folder of vscode.workspace.workspaceFolders) {
+            if (folder.uri.scheme === 'file' && folder.uri.fsPath.startsWith('/tmp/svc_mounts/')) {
+                if (handledUris.has(folder.uri.toString())) {
+                    continue; // 已经由 snapshot 恢复处理 (Already handled)
+                }
+
+                const mapping = registry[folder.uri.fsPath];
+                if (mapping) {
+                    try {
+                        const mountPoint = await sshfsMounter.mount(mapping.server, mapping.remotePath);
+                        const sftpConnection = await sftpPool.getConnection(mapping.server);
+                        const key = `${mapping.server.username}@${mapping.server.host}:${mapping.server.port}`;
+
+                        activeConnections.set(key, {
+                            server: mapping.server,
+                            remotePath: mapping.remotePath,
+                            sftpConnection,
+                            mountPoint,
+                            workspaceUri: folder.uri.toString()
+                        });
+                        outputChannel.appendLine(`🚀 [自检修复] 从全局数据库中复活遗留挂载点: ${mapping.server.name} -> ${mapping.remotePath}`);
+                        
+                        // 强制刷新资源管理器以便驱散红叹号
+                        setTimeout(() => vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer'), 800);
+                    } catch (error) {
+                        outputChannel.appendLine(`⚠️ [自检修复失败] 尝试复活挂载点失败 (${mapping.server.name}): ${error}`);
+                    }
+                } else {
+                    outputChannel.appendLine(`⚠️ [孤儿目录警告] 发现废弃挂载点: ${folder.uri.fsPath}，数据库中已无记录映射。`);
+                }
+            }
         }
     }
 }
@@ -1033,6 +1087,60 @@ export async function activate(context: vscode.ExtensionContext) {
                     outputChannel.appendLine(`❌ 连接失败: ${errorMsg}`);
                     statusBarItem.text = '$(error) SVC';
                     vscode.window.showErrorMessage(`连接失败: ${errorMsg}`);
+                }
+            })
+        );
+
+        // [v0.3.0] 注册初始化稳定 AI 实验工作区命令
+        // [v0.4.0 升级] 改为使用统一的 SaveDialog，允许用户自由指定工作区的物理位置，默认落在 ~/.svc_workspaces
+        context.subscriptions.push(
+            vscode.commands.registerCommand('svc.createStableWorkspace', async () => {
+                const os = require('os');
+                const path = require('path');
+                const fs = require('fs');
+
+                const svcWorkspacesDir = path.join(os.homedir(), '.svc_workspaces');
+                if (!fs.existsSync(svcWorkspacesDir)) {
+                    fs.mkdirSync(svcWorkspacesDir, { recursive: true });
+                }
+
+                const uri = await vscode.window.showSaveDialog({
+                    defaultUri: vscode.Uri.file(path.join(svcWorkspacesDir, 'MyExperiment.code-workspace')),
+                    filters: {
+                        'Code Workspace': ['code-workspace']
+                    },
+                    saveLabel: '保存稳定工作区 (Save)',
+                    title: '初始化防断链实验环境 (Init Resilient Workspace)'
+                });
+
+                if (!uri) { return; } // 用户取消
+
+                // 提取当前 VS Code 中已有的挂载节点保存下来，务必保留 `name` 以防止 UI 名称退化为底层横杠下划线名称
+                const foldersObj = (vscode.workspace.workspaceFolders || []).map(folder => {
+                    return { 
+                        path: folder.uri.fsPath,
+                        name: folder.name 
+                    };
+                });
+
+                const workspaceContent = {
+                    folders: foldersObj.length > 0 ? foldersObj : [{ path: '.' }],
+                    settings: {}
+                };
+
+                const workspacePath = uri.fsPath;
+
+                fs.writeFileSync(workspacePath, JSON.stringify(workspaceContent, null, 4), 'utf8');
+
+                outputChannel.appendLine(`✨ 创建了稳定物理工作区: ${workspacePath}`);
+
+                const selection = await vscode.window.showInformationMessage(
+                    `已成功产生唯一工作区护城河文件。为保证断链自愈和 AI 上下文稳定，是否立即进入此工作区？`,
+                    '立即打开', '稍后打开'
+                );
+
+                if (selection === '立即打开') {
+                    vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(workspacePath));
                 }
             })
         );
