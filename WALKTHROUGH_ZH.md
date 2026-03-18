@@ -1,4 +1,8 @@
-# 评估报告与工作流走查 (Walkthrough)
+# [ARCHIVED/过时存档] 评估报告与工作流走查 (Walkthrough)
+
+> ⚠️ **开发溯源声明** (v0.2.1 更新):
+> 本文档描述的是基于 Go 端 `sidecar.exe` 与 `WinFsp FUSE` 的早期探索性架构（单点挂载至 `Z:\` 等逻辑）。当前此方案**已被彻底废弃**。
+> 新版本项目（对应目前的代码树核心）已直接集成 Node 端底层的 `child_process` 唤起 Linux 原生 `sshfs` 命令来接管所有的挂载映射，不再有中间代理层的 `Sidecar` 的滞后。具体参见更新后的 `README.md` 与 `src/sshfsMounter.ts`。
 
 ## 1. 对 `TEST_REPORT.md` 中功能的完成情况评估
 
