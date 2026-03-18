@@ -1,0 +1,22 @@
+# SVC 内容分发与视频自动化流水线 - Python 依赖
+# Content Distribution & Video Automation - Python Dependencies
+
+# 视频处理 / Video processing
+moviepy>=2.0
+Pillow>=10.0
+
+# AI 字幕 / AI Subtitles
+openai-whisper>=20231117
+
+# OBS 自动录屏 / OBS auto-recording
+obs-websocket-py>=1.0
+
+# B站上传 / Bilibili upload
+bilibili-api-python>=17.0
+
+# 配置管理 / Config management
+pyyaml>=6.0
+
+# 博客生成 / Blog generation
+markdown>=3.5
+Jinja2>=3.1

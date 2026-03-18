@@ -1,0 +1,53 @@
+# SVC 内容分发与视频自动化流水线 - 配置模板
+# Content Distribution & Video Automation Config Template
+# ======================================================
+# 使用方法: 复制为 config.yaml 并填入你的信息
+# Usage: Copy to config.yaml and fill in your information
+
+# ===== 插件信息 (自动从 package.json 读取) =====
+plugin:
+  source_dir: "../"
+  github_repo: "2667741708/svc-vscode-extension"
+
+# ===== 视频配置 =====
+video:
+  # OBS WebSocket (用于自动录屏)
+  obs_websocket_port: 4455
+  obs_websocket_password: ""
+  
+  # Whisper 模型 (tiny/base/small/medium/large)
+  # tiny: 最快最小, large: 最准最大
+  whisper_model: "medium"
+  whisper_language: "zh"
+  
+  # 输出目录
+  output_dir: "./video_output"
+  
+  # 品牌资源
+  branding:
+    watermark: "../media/svc-icon.png"
+    intro_template: "./video/templates/intro_template.mp4"
+    outro_template: "./video/templates/outro_template.mp4"
+    bgm_dir: "./video/templates/bgm/"
+
+# ===== B站 =====
+bilibili:
+  # Cookie 认证文件 (通过 bilibili-api 登录获取)
+  cookie_file: "~/.bilibili_cookie.json"
+  # 分区ID: 95=数码→软件分享
+  tid: 95
+  # 默认标签
+  tags:
+    - "VS Code"
+    - "远程开发"
+    - "AI编程"
+    - "SSH"
+    - "开发工具"
+    - "多服务器管理"
+    - "科研工具"
+
+# ===== 博客园 (可选, 流量低) =====
+# cnblogs:
+#   blog_url: "https://rpc.cnblogs.com/metaweblog/你的用户名"
+#   username: ""
+#   api_token: ""

@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVC Folder Browser</title>
+<style>
+/* ═══════════════════════════════════════════════════════
+   SVC Folder Browser — Apple iOS / macOS Style
+   经典的大操作按钮、Inset Grouped 列表、毛玻璃导航栏
+   iOS/macOS minimalist design with glassmorphism 
+   ═══════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=SF+Pro+Text:wght@400;500;600&display=swap');
+
+:root {
+  --bg-app: #000000;                /* 纯黑背景，体现深色模式的通透感 */
+  --bg-toolbar: rgba(28, 28, 30, 0.75);
+  --bg-group: #1c1c1e;              /* 列表组背景色 */
+  --bg-hover: #2c2c2e;              /* 列表项悬停色 */
+  --bg-active: #3a3a3c;             /* 点击按下时的颜色 */
+  
+  --text-primary: #ffffff;
+  --text-secondary: rgba(235, 235, 245, 0.6);
+  --text-tertiary: rgba(235, 235, 245, 0.3);
+  
+  --accent: #ffffff;                /* 主色调改为纯净白 */
+  --accent-hover: rgba(255, 255, 255, 0.8);
+  --separator: rgba(255, 255, 255, 0.1); /* 浅色精致分割线 */
+  
+  --folder-icon: #f2f2f7;           /* 乳白色文件夹图标 */
+  
+  --glass-bg: rgba(30, 30, 30, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  
+  --radius-xl: 14px;
+  --radius-lg: 10px;
+  --radius-sm: 6px;
+  --transition-fast: 0.15s ease-out;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--text-primary);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  
+  /* 绝美的高级灰透视背景，使用黑白灰产生光晕模拟桌面景深 */
+  background: #000000;
+  background-image: 
+    radial-gradient(ellipse at 20% 40%, rgba(255, 255, 255, 0.06), transparent 50%),
+    radial-gradient(ellipse at 80% 60%, rgba(255, 255, 255, 0.04), transparent 50%),
+    radial-gradient(ellipse at 50% 90%, rgba(255, 255, 255, 0.03), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* 整个视图的通用透明层，增强 Glassmorphism 感 */
+.app-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: rgba(25, 25, 25, 0.4);
+  backdrop-filter: blur(50px) saturate(1.2);
+  -webkit-backdrop-filter: blur(50px) saturate(1.2);
+}
+
+/* ── 顶部毛玻璃工具栏 (Toolbar) ───────────────────── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 54px;
+  padding: 0 16px;
+  background: rgba(45, 45, 45, 0.35);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 0.5px solid var(--separator);
+  z-index: 50;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.toolbar-left, .toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 100px;
+}
+.toolbar-right { justify-content: flex-end; }
+
+.nav-btn {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+.nav-btn:hover { background: rgba(10, 132, 255, 0.15); }
+.nav-btn:active { opacity: 0.5; }
+.nav-btn:disabled { color: var(--text-tertiary); background: transparent; cursor: default; }
+
+.nav-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.nav-btn.btn-home svg { width: 18px; height: 18px; }
+
+/* ── 标题与路径下拉 (Center Title) ────────────────── */
+.toolbar-center {
+  flex: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.toolbar-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolbar-subtitle {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl; /* 使非常长的路径左侧截断，右侧可见 */
+  text-align: center;
+}
+
+/* ── 右侧大操作按钮 ──────────────────────────────── */
+.action-btn {
+  background: transparent;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: var(--radius-lg);
+  transition: all var(--transition-fast);
+}
+.action-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.action-btn:active { opacity: 0.6; }
+
+/* ── 主列表滚动区 (Inset Grouped) ────────────────── */
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  padding-bottom: 40px;
+}
+.scroll-area::-webkit-scrollbar { width: 6px; }
+.scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+.list-group {
+  background: rgba(255, 255, 255, 0.05); /* 高级灰白透视卡片 */
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 0.5px solid rgba(255, 255, 255, 0.1); /* 精致的高光边框 */
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+
+/* 组标题 */
+.group-header {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin: 0 0 6px 16px;
+  letter-spacing: 0.5px;
+}
+
+/* 列表行 */
+.row {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  position: relative;
+  transition: background var(--transition-fast);
+}
+.row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 52px; right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+.row:hover { background: var(--bg-hover); }
+.row:active { background: var(--bg-active); }
+
+/* 图标 */
+.row-icon {
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.row-icon svg { width: 100%; height: 100%; }
+.icon-folder svg { fill: var(--folder-icon); }
+.icon-file svg { fill: var(--text-secondary); }
+.icon-history svg { fill: var(--text-tertiary); }
+
+/* 文本 */
+.row-body { flex: 1; overflow: hidden; }
+.row-title {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* 右侧配件 (Chevron / Size) */
+.row-accessory {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-tertiary);
+  font-size: 14px;
+}
+.chevron svg {
+  width: 8px; height: 13px;
+  fill: none; stroke: currentColor; 
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* 当前选择项高亮 */
+.row.featured {
+  background: rgba(255, 255, 255, 0.08);
+}
+.row.featured .row-title { color: var(--accent); font-weight: 500; }
+.row.featured:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* ── iPad OS 风格悬浮预览 (Hover Popover) ────────── */
+.popover {
+  position: absolute;
+  right: 28px;
+  width: 280px;
+  max-height: 360px;
+  background: rgba(45, 45, 45, 0.45);
+  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  border: 0.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255,255,255,0.1) inset;
+  z-index: 100;
+  display: flex; flex-direction: column;
+  
+  opacity: 0;
+  transform: scale(0.95) translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.popover.visible {
+  opacity: 1; transform: scale(1) translateY(0); pointer-events: auto;
+}
+.popover-header {
+  padding: 12px 16px 8px;
+  border-bottom: 0.5px solid var(--separator);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  display: flex; justify-content: space-between;
+}
+.popover-body {
+  overflow-y: auto; padding: 6px 0; max-height: 310px;
+}
+.popover-row {
+  padding: 8px 16px;
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 8px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+}
+.popover-row.clickable { cursor: pointer; }
+.popover-row.clickable:hover { background: var(--bg-hover); }
+.popover-row .row-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.popover-row-name { font-size: 13px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* SVG 资源 - 统一美观的矢量图标 */
+svg.svg-folder { }
+svg.svg-doc { }
+svg.svg-chevron { }
+
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <button class="nav-btn" id="btnBack" onclick="goBack()" title="后退">
+        <svg viewBox="0 0 16 16"><path d="M10.8 14.8L4.2 8.2c-.1-.1-.1-.3 0-.4l6.6-6.6c.2-.2.5-.2.7 0s.2.5 0 .7L5.3 8l6.2 6.1c.2.2.2.5 0 .7-.2.2-.5.2-.7 0z"/></svg>
+        <span>返回</span>
+      </button>
+      <button class="nav-btn btn-home" id="btnHome" onclick="goHome()" title="主目录">
+        <svg viewBox="0 0 24 24"><path d="M12 3l10 9h-3v9h-14v-9h-3l10-9zm-5 16h10v-9.3L12 5.5l-5 4.2V19z"/></svg>
+      </button>
+    </div>
+    <div class="toolbar-center">
+      <div class="toolbar-title" id="currentTitle">/</div>
+      <div class="toolbar-subtitle" id="currentSubtitle">/</div>
+    </div>
+    <div class="toolbar-right">
+      <button class="action-btn" onclick="selectCurrent()">选择此目录</button>
+    </div>
+  </div>
+
+  <div class="scroll-area" id="scrollArea">
+    <div id="contentContainer"></div>
+  </div>
+</div>
+
+<div class="popover" id="popoverPanel">
+  <div class="popover-header">
+    <span id="poTitle">预览</span>
+    <span id="poCount">...</span>
+  </div>
+  <div class="popover-body" id="poBody"></div>
+</div>
+
+<script>
+const vscode = acquireVsCodeApi();
+
+/* Icons SVG Constants */
+const ICONS = {
+  folder: `<svg class="svg-folder" viewBox="0 0 24 24"><path d="M10.59 4.59C10.21 4.21 9.7 4 9.17 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-1.41-1.41z"/></svg>`,
+  file: `<svg class="svg-doc" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`,
+  history: `<svg class="svg-history" viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>`,
+  chevron: `<div class="chevron"><svg><path d="M1 1.5l5 5-5 5"/></svg></div>`
+};
+
+/* State */
+let currentPath = '/';
+let historyLog = ['/'];
+let histIdx = 0;
+let recentPaths = [];
+let pvCache = {};
+
+let poTimer = null;
+let poHideTimer = null;
+let activePoFolder = null;
+
+/* Messages */
+window.addEventListener('message', e => {
+  const m = e.data;
+  if (m.type === 'init') {
+    currentPath = m.currentPath || '/';
+    recentPaths = m.recentPaths || [];
+    historyLog = [currentPath];
+    histIdx = 0;
+    reqDir(currentPath);
+  } else if (m.type === 'dirList') {
+    pvCache[m.path] = m.files;
+    if (m.path === currentPath) renderMain(m.files);
+    if (m.path === activePoFolder) renderPo(m.path, m.files);
+  } else if (m.type === 'error') {
+    renderMain([], m.message);
+  }
+});
+
+function reqDir(p) { vscode.postMessage({ type: 'listDir', path: p }); }
+function selectCurrent() { vscode.postMessage({ type: 'selectFolder', path: currentPath }); }
+function cancel() { vscode.postMessage({ type: 'cancel' }); }
+
+/* Navigation */
+function nav(p) {
+  if (p === currentPath) return;
+  currentPath = p;
+  if (histIdx < historyLog.length - 1) historyLog = historyLog.slice(0, histIdx + 1);
+  historyLog.push(p);
+  histIdx++;
+  hidePo();
+  updateTopBar();
+  reqDir(p);
+}
+function goBack() {
+  if (histIdx > 0) { histIdx--; currentPath = historyLog[histIdx]; hidePo(); updateTopBar(); reqDir(currentPath); }
+  else { goParent(); }
+}
+function goParent() {
+  if (currentPath === '/') return;
+  const pts = currentPath.split('/').filter(Boolean); pts.pop();
+  nav('/' + pts.join('/') || '/');
+}
+function goHome() { nav('/'); }
+
+function updateTopBar() {
+  document.getElementById('btnBack').disabled = (currentPath === '/' && histIdx === 0);
+  const name = currentPath === '/' ? '主目录' : currentPath.split('/').filter(Boolean).pop();
+  document.getElementById('currentTitle').textContent = name;
+  document.getElementById('currentSubtitle').textContent = currentPath === '/' ? '' : currentPath;
+}
+
+/* Rendering */
+function renderMain(files, errMsg) {
+  updateTopBar();
+  const c = document.getElementById('contentContainer');
+  c.innerHTML = '';
+  
+  if (errMsg) {
+    c.appendChild(mkGroup('错误', [mkRow(ICONS.history, '无法读取目录', errMsg, '', null, true)]));
+    return;
+  }
+
+  // 最近访问
+  const recent = recentPaths.filter(r => r !== currentPath);
+  if (recent.length > 0 && histIdx === 0) {
+    const rRows = recent.map(rp => mkRow(ICONS.history, rp, '', '', () => nav(rp), false));
+    c.appendChild(mkGroup('最近访问', rRows));
+  }
+
+  const dirs = files.filter(f => f.isDirectory);
+  const rFiles = files.filter(f => !f.isDirectory);
+
+  // 文件夹组
+  if (dirs.length > 0) {
+    const dRows = dirs.map(d => {
+      const r = mkRow(ICONS.folder, d.name, '', 'icon-folder', () => nav(d.path), true);
+      r.addEventListener('mouseenter', () => startPo(d.path, d.name, r));
+      r.addEventListener('mouseleave', schedulePoHide);
+      return r;
+    });
+    c.appendChild(mkGroup('文件夹', dRows));
+  }
+
+  // 文件组
+  if (rFiles.length > 0) {
+    const fRows = rFiles.map(f => mkRow(ICONS.file, f.name, f.size ? fmtSize(f.size) : '', 'icon-file', null, false));
+    c.appendChild(mkGroup('文件', fRows));
+  }
+
+  if (dirs.length === 0 && rFiles.length === 0) {
+    c.appendChild(mkGroup('空文件夹', [mkRow(ICONS.file, '没有内容', '', 'icon-file', null, false)]));
+  }
+}
+
+function mkGroup(title, rows) {
+  const d = document.createElement('div');
+  const h = document.createElement('div');
+  h.className = 'group-header'; h.textContent = title;
+  d.appendChild(h);
+  
+  const lg = document.createElement('div');
+  lg.className = 'list-group';
+  rows.forEach(r => lg.appendChild(r));
+  d.appendChild(lg);
+  return d;
+}
+
+function mkRow(iconHtml, title, desc, iconCls, clickFn, hasChevron) {
+  const r = document.createElement('div');
+  r.className = 'row ' + (clickFn ? '' : 'no-hover');
+  
+  r.innerHTML = 
+    `<div class="row-icon ${iconCls}">${iconHtml}</div>` +
+    `<div class="row-body"><div class="row-title">${esc(title)}</div>` + 
+    (desc ? `<div class="row-desc">${esc(desc)}</div>` : '') + `</div>` +
+    `<div class="row-accessory">${hasChevron ? ICONS.chevron : (desc ? esc(desc) : '')}</div>`;
+  
+  if (clickFn) r.onclick = clickFn;
+  else r.style.cursor = 'default';
+  return r;
+}
+
+/* Popover Preview (Hover) */
+function startPo(path, name, anchor) {
+  if (poHideTimer) { clearTimeout(poHideTimer); poHideTimer = null; }
+  if (activePoFolder === path && document.getElementById('popoverPanel').classList.contains('visible')) return;
+  if (poTimer) clearTimeout(poTimer);
+  poTimer = setTimeout(() => {
+    activePoFolder = path;
+    posPo(anchor);
+    if (pvCache[path]) renderPo(path, pvCache[path]);
+    else {
+      document.getElementById('poTitle').textContent = name;
+      document.getElementById('poCount').textContent = '加载中...';
+      document.getElementById('poBody').innerHTML = '';
+      reqDir(path);
+    }
+    showPoPanel();
+  }, 250);
+}
+function schedulePoHide() {
+  if (poTimer) { clearTimeout(poTimer); poTimer = null; }
+  poHideTimer = setTimeout(hidePo, 300);
+}
+function hidePo() {
+  const p = document.getElementById('popoverPanel');
+  p.classList.remove('visible');
+  activePoFolder = null;
+}
+function showPoPanel() {
+  const p = document.getElementById('popoverPanel');
+  p.classList.add('visible');
+  p.onmouseenter = () => { if (poHideTimer) { clearTimeout(poHideTimer); poHideTimer = null; } };
+  p.onmouseleave = schedulePoHide;
+}
+function posPo(anchor) {
+  const p = document.getElementById('popoverPanel');
+  const ar = anchor.getBoundingClientRect();
+  let top = ar.top - 20; // Slight offset upwards
+  if (top + 360 > window.innerHeight) top = window.innerHeight - 380;
+  p.style.top = Math.max(60, top) + 'px';
+}
+function renderPo(path, files) {
+  document.getElementById('poTitle').textContent = path.split('/').filter(Boolean).pop() || '/';
+  const dirs = files.filter(f => f.isDirectory);
+  const rFiles = files.filter(f => !f.isDirectory);
+  document.getElementById('poCount').textContent = `${dirs.length} 文件夹, ${rFiles.length} 文件`;
+  
+  const b = document.getElementById('poBody');
+  b.innerHTML = '';
+  [...dirs, ...rFiles].slice(0, 50).forEach(f => {
+    const r = document.createElement('div');
+    r.className = 'popover-row' + (f.isDirectory ? ' clickable' : '');
+    r.innerHTML = `<div class="row-icon ${f.isDirectory?'icon-folder':'icon-file'}">${f.isDirectory?ICONS.folder:ICONS.file}</div>` +
+                  `<span class="popover-row-name">${esc(f.name)}</span>`;
+    
+    if (f.isDirectory) {
+      r.onclick = () => { hidePo(); nav(f.path); };
+    }
+    
+    b.appendChild(r);
+  });
+}
+
+function fmtSize(b) {
+  const u = ['B','KB','MB','GB']; let s=b,i=0;
+  while(s>=1024&&i<u.length-1){s/=1024;i++;}
+  return s.toFixed(i>0?1:0)+' '+u[i];
+}
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+/* Lifecycle */
+window.addEventListener('load', () => {
+  vscode.postMessage({ type: 'ready' });
+});
+
+/* Keyboard support */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') cancel();
+  if (e.key === 'Backspace' && e.target.tagName !== 'INPUT') { goBack(); e.preventDefault(); }
+});
+</script>
+</body>
+</html>

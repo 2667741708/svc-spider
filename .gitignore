@@ -1,0 +1,11 @@
+out
+node_modules
+.vscode-test/
+*.vsix
+.env
+*.log
+blog_output/
+video_output/
+scripts/config.yaml
+scripts/__pycache__/
+scripts/video/__pycache__/

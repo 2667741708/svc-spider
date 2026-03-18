@@ -2,9 +2,9 @@
   "name": "svc-spider",
   "displayName": "SVC Spider - Server Virtual Connection Web",
   "description": "Like a cute spider weaving a multi-server web! 同时挂载多台远程服务器，像蜘蛛结网一样扩展AI编程助手的上下文，告别多窗口切换地狱。",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
-  "publisher": "wanghaoming",
+  "publisher": "2667741708",
   "engines": {
     "vscode": "^1.80.0"
   },

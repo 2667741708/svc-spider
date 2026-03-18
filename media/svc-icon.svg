@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <!-- [修改说明 / Change Note] -->
+  <!-- 基准版本: v0.1.6 原始单调的矩形叠加 SVG 图标 -->
+  <!-- 修改内容: 运用了 frontend-design 技巧重新设计的现代高级几何拓扑图标，更贴合“服务器终端”、“多节点协同”和“智能溯源”的概念。 -->
+  <!-- Baseline: v0.1.6 original generic rectangle stack SVG icon -->
+  <!-- Changes: Completely redesigned to a premium, modern geometric topology icon utilizing frontend-design techniques, closely fitting concepts of "server terminals", "multi-node synergy", and "intelligent tracking". -->
+  <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
+  <path d="M12 12l8-4.5"/>
+  <path d="M12 12v9"/>
+  <path d="M12 12L4 7.5"/>
+  <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
+  <circle cx="12" cy="3" r="1.5" fill="currentColor" stroke="none"/>
+  <circle cx="4" cy="7.5" r="1.5" fill="currentColor" stroke="none"/>
+  <circle cx="20" cy="7.5" r="1.5" fill="currentColor" stroke="none"/>
+  <circle cx="12" cy="21" r="1.5" fill="currentColor" stroke="none"/>
+  <circle cx="20" cy="16.5" r="1.5" fill="currentColor" stroke="none"/>
+  <circle cx="4" cy="16.5" r="1.5" fill="currentColor" stroke="none"/>
+</svg>
