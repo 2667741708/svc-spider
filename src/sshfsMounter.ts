@@ -201,6 +201,25 @@ export class SSHFSMounter {
                 throw new Error(`sshfs 命令返回成功但挂载点未激活: ${mountPoint}`);
             }
 
+            // [修改 v0.2.2] FUSE 挂载到文件系统真正可读之间可能存在微小的异步延迟。
+            // 立即返回可能会导致 VS Code 的 workspaceFolders 将其识别为 "不存在的目录"（显示红色叹号）。
+            // 这里加入最多 3 秒的轮询，确保 Node.js 的 fs 模块能真正读到内部内容。
+            // [Change v0.2.2] FUSE mounts can have a slight async delay before becoming readable.
+            // Returning immediately might cause VS Code to flag it as "missing" (red exclamation mark).
+            // Polling for up to 3 seconds to ensure Node.js fs module can read its contents.
+            for (let i = 0; i < 15; i++) {
+                try {
+                    await fs.promises.readdir(mountPoint);
+                    break;
+                } catch (e: any) {
+                    if (e.code === 'ENOENT' || e.code === 'ENOTCONN' || e.code === 'EACCES') {
+                        await new Promise(r => setTimeout(r, 200));
+                    } else {
+                        break; // 对于其他未知错误，不再阻塞 / don't block on other unknown errors
+                    }
+                }
+            }
+
             this.activeMounts.set(mountKey, {
                 server,
                 remotePath,

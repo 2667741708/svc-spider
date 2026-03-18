@@ -360,6 +360,10 @@ export async function activate(context: vscode.ExtensionContext) {
                             { uri: workspaceUri, name: `${server.name} - ${remoteFolder}` }
                         );
                     }
+                    
+                    // [修改 v0.2.2] 强制刷新资源管理器，清除可能存在的因 "找不到路径" 而遗留的红色叹号缓存
+                    // [Change v0.2.2] Force Explorer refresh to clear any cached "path not found" red exclamation marks
+                    setTimeout(() => vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer'), 500);
 
                     statusBarItem.text = '$(check) SVC: 已连接';
                     statusBarItem.tooltip = `${server.name} (${server.username}@${server.host}:${server.port})\n点击断开连接`;
@@ -1000,6 +1004,10 @@ export async function activate(context: vscode.ExtensionContext) {
                             { uri: workspaceUri, name: `${server.name} - ${remoteFolder}` }
                         );
                     }
+
+                    // [修改 v0.2.2] 强制刷新资源管理器，清除可能存在的因 "找不到路径" 而遗留的红色叹号缓存
+                    // [Change v0.2.2] Force Explorer refresh to clear any cached "path not found" red exclamation marks
+                    setTimeout(() => vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer'), 500);
 
                     statusBarItem.text = '$(check) SVC: 已连接';
                     statusBarItem.tooltip = `${server.name} (${server.username}@${server.host}:${server.port})\n点击断开连接`;
