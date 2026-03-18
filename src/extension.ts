@@ -912,6 +912,11 @@ export async function activate(context: vscode.ExtensionContext) {
                         value: aiContextPath
                     },
                     {
+                        label: '$(file-symlink-directory) 本地挂载目录路径 (Local Mount Path)',
+                        description: fsPath,
+                        value: fsPath
+                    },
+                    {
                         label: '$(terminal) SCP/SSH 标准格式',
                         description: scpPath,
                         value: scpPath

@@ -267,6 +267,19 @@ export class RemoteFolderBrowser {
     }
 
     private async listDirectory(dirPath: string): Promise<RemoteFile[]> {
+        // [修改 v0.2.3] 允许用户在搜索框直接粘贴本地映射路径 /tmp/svc_mounts/...
+        // 尝试将其反向还原为真实的远程绝对路径 (Best-effort mapping)
+        if (dirPath.startsWith('/tmp/svc_mounts/')) {
+            const parts = dirPath.split('/');
+            // /tmp/svc_mounts/serverName/sanitized_remote_path/subpath
+            if (parts.length >= 5) {
+                const sanitizedBase = parts[4];
+                const recoveredBase = '/' + sanitizedBase.replace(/_/g, '/');
+                const subPath = parts.length > 5 ? '/' + parts.slice(5).join('/') : '';
+                dirPath = recoveredBase + subPath;
+            }
+        }
+
         const files = await this.sftp.listDirectory(dirPath);
         return files.map(file => ({
             name: file.name,
