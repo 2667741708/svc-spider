@@ -1,0 +1,281 @@
+{
+  "name": "svc-spider",
+  "displayName": "SVC Spider - Server Virtual Connection Web",
+  "description": "Like a cute spider weaving a multi-server web! 同时挂载多台远程服务器，像蜘蛛结网一样扩展AI编程助手的上下文，告别多窗口切换地狱。",
+  "version": "0.2.0",
+  "license": "MIT",
+  "publisher": "wanghaoming",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "media/svc-extension-icon.png",
+  "keywords": [
+    "ssh",
+    "sftp",
+    "remote",
+    "virtual-file-system",
+    "ai-context",
+    "multi-server"
+  ],
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "svc-container",
+          "title": "SVC 远程服务器",
+          "icon": "media/svc-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "svc-container": [
+        {
+          "id": "svcServers",
+          "name": "服务器列表",
+          "contextualTitle": "SVC 服务器"
+        },
+        {
+          "id": "svcMonitor",
+          "name": "服务器状态监控",
+          "contextualTitle": "GPU / CPU / 进程"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "svc.connect",
+        "title": "SVC: 连接到服务器"
+      },
+      {
+        "command": "svc.disconnect",
+        "title": "SVC: 断开连接"
+      },
+      {
+        "command": "svc.openTerminal",
+        "title": "SVC: 打开 SSH 终端",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "svc.openTerminalFor",
+        "title": "SVC: 为此服务器打开终端",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "svc.status",
+        "title": "SVC: 查看状态"
+      },
+      {
+        "command": "svc.clearCache",
+        "title": "SVC: 清理缓存"
+      },
+      {
+        "command": "svc.refreshMonitor",
+        "title": "SVC: 刷新监控数据",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "svc.addServer",
+        "title": "SVC: 添加服务器",
+        "icon": "$(add)"
+      },
+      {
+        "command": "svc.importFromSSH",
+        "title": "从 SSH Config 导入",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "svc.refreshServers",
+        "title": "刷新服务器列表",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "svc.editServer",
+        "title": "编辑服务器",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "svc.deleteServer",
+        "title": "删除服务器",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "svc.connectToServer",
+        "title": "连接到此服务器",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "svc.copyRemotePath",
+        "title": "复制远程路径 (SVC)"
+      },
+      {
+        "command": "svc.tmux.attach",
+        "title": "进入 tmux 会话",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "svc.tmux.new",
+        "title": "新建 tmux 会话",
+        "icon": "$(add)"
+      },
+      {
+        "command": "svc.tmux.refresh",
+        "title": "刷新 tmux 会话",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "svc.tmux.rename",
+        "title": "重命名 tmux 会话",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "svc.tmux.kill",
+        "title": "删除 tmux 会话",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "svc.removeWorkspace",
+        "title": "SVC: 移除远程工作区（不影响对话历史）",
+        "icon": "$(close)"
+      },
+      {
+        "command": "svc.connectWithServer",
+        "title": "SVC: 直连此服务器并挂载"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "svc.addServer",
+          "when": "view == svcServers",
+          "group": "navigation"
+        },
+        {
+          "command": "svc.refreshServers",
+          "when": "view == svcServers",
+          "group": "navigation"
+        },
+        {
+          "command": "svc.refreshMonitor",
+          "when": "view == svcMonitor",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "svc.connectToServer",
+          "when": "view == svcServers && (viewItem == server || viewItem == localSshHost)",
+          "group": "inline"
+        },
+        {
+          "command": "svc.openTerminalFor",
+          "when": "view == svcServers && (viewItem == server || viewItem == localSshHost)",
+          "group": "inline"
+        },
+        {
+          "command": "svc.editServer",
+          "when": "view == svcServers && viewItem == server",
+          "group": "inline"
+        },
+        {
+          "command": "svc.deleteServer",
+          "when": "view == svcServers && viewItem == server",
+          "group": "inline"
+        },
+        {
+          "command": "svc.tmux.new",
+          "when": "view == svcServers && viewItem == tmuxCategory",
+          "group": "inline"
+        },
+        {
+          "command": "svc.tmux.refresh",
+          "when": "view == svcServers && viewItem == tmuxCategory",
+          "group": "inline"
+        },
+        {
+          "command": "svc.tmux.attach",
+          "when": "view == svcServers && viewItem == tmuxSession",
+          "group": "inline"
+        },
+        {
+          "command": "svc.tmux.rename",
+          "when": "view == svcServers && viewItem == tmuxSession",
+          "group": "inline"
+        },
+        {
+          "command": "svc.tmux.kill",
+          "when": "view == svcServers && viewItem == tmuxSession",
+          "group": "inline"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "svc.copyRemotePath",
+          "when": "resourceScheme == svc || resourceScheme == file",
+          "group": "6_copypath@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SVC",
+      "properties": {
+        "svc.autoStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "自动连接到上次使用的服务器"
+        }
+      }
+    },
+    "terminal": {
+      "profiles": [
+        {
+          "id": "svc.terminalProfile",
+          "title": "SVC: 远程服务器终端",
+          "icon": "$(remote)"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "node node_modules/typescript/bin/tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "test": "node ./out/test/runTest.js",
+    "lint": "eslint src --ext ts",
+    "lint:fix": "eslint src --ext ts --fix"
+  },
+  "devDependencies": {
+    "@types/glob": "^8.1.0",
+    "@types/mocha": "^10.0.1",
+    "@types/node": "^18.0.0",
+    "@types/ssh2": "^1.15.0",
+    "@types/ssh2-sftp-client": "^9.0.6",
+    "@types/vscode": "^1.80.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "@vscode/test-electron": "^2.3.0",
+    "eslint": "^8.40.0",
+    "glob": "^8.1.0",
+    "mocha": "^10.2.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "ssh2": "1.15.0",
+    "ssh2-sftp-client": "^10.0.3"
+  },
+  "overrides": {
+    "ssh2": "1.15.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2667741708/svc-vscode-extension.git"
+  }
+}
