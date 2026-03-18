@@ -37,19 +37,75 @@ interface ConnectionContext {
 const activeConnections: Map<string, ConnectionContext> = new Map();
 
 /**
- * 提供资源管理器中特殊的颜色和徽章，用以区分本地文件和远程挂载的文件
+ * [修改说明 v0.2.1 / Change Note v0.2.1]
+ * 基准版本：v0.2.1 extension.ts (硬编码 untrackedResourceForeground 颜色)
+ * 修改内容：1. 从用户配置 svc.remoteFolderColor / svc.remoteFolderBadge 动态读取颜色与徽章
+ *          2. 监听 onDidChangeConfiguration 实时刷新装饰
+ *          3. 严格校验路径必须以 /tmp/svc_mounts/ 开头，确保仅 sshfs 挂载生效
+ * Baseline: v0.2.1 extension.ts (hardcoded untrackedResourceForeground)
+ * Changes: 1. Read color/badge from user settings svc.remoteFolderColor / svc.remoteFolderBadge
+ *          2. Listen to onDidChangeConfiguration for live refresh
+ *          3. Strictly check /tmp/svc_mounts/ prefix for sshfs-only scope
  */
 class SvcFileDecorationProvider implements vscode.FileDecorationProvider {
+    private _onDidChangeFileDecorations = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
+    readonly onDidChangeFileDecorations = this._onDidChangeFileDecorations.event;
+
+    /** 用户可选颜色 → VS Code ThemeColor 的映射表 / User color choice → ThemeColor mapping */
+    private static readonly COLOR_MAP: Record<string, string> = {
+        'green':  'gitDecoration.untrackedResourceForeground',
+        'blue':   'gitDecoration.modifiedResourceForeground',
+        'purple': 'terminal.ansiMagenta',
+        'orange': 'editorWarning.foreground',
+        'yellow': 'editorLightBulb.foreground',
+        'cyan':   'terminal.ansiCyan',
+        'red':    'errorForeground',
+        'pink':   'debugTokenExpression.string',
+    };
+
+    constructor(context: vscode.ExtensionContext) {
+        // 监听配置变更，当用户修改颜色/徽章时立即刷新所有文件装饰
+        // Watch for config changes: refresh all file decorations when user modifies color/badge
+        context.subscriptions.push(
+            vscode.workspace.onDidChangeConfiguration(e => {
+                if (e.affectsConfiguration('svc.remoteFolderColor') ||
+                    e.affectsConfiguration('svc.remoteFolderBadge')) {
+                    this._onDidChangeFileDecorations.fire(undefined); // undefined = 刷新全部 / refresh all
+                }
+            })
+        );
+    }
+
     provideFileDecoration(uri: vscode.Uri): vscode.ProviderResult<vscode.FileDecoration> {
-        // 对于 svc:// 或者确认为 /tmp/svc_mounts 挂载点的 file://，赋予特殊标记和颜色
-        if (uri.scheme === 'svc' || (uri.scheme === 'file' && uri.fsPath.includes('/tmp/svc_mounts/'))) {
-            return {
-                badge: '☁️',
-                tooltip: 'SVC 远程节点文件',
-                color: new vscode.ThemeColor('gitDecoration.untrackedResourceForeground') // 采用显眼的颜色
-            };
+        // 仅对 svc:// 协议 或 确认位于 sshfs 挂载根目录 /tmp/svc_mounts/ 下的 file:// 文件生效
+        // Only decorate svc:// scheme OR file:// paths strictly under the sshfs mount root
+        const isSvcScheme = uri.scheme === 'svc';
+        const isSshfsMount = uri.scheme === 'file' && uri.fsPath.startsWith('/tmp/svc_mounts/');
+
+        if (!isSvcScheme && !isSshfsMount) {
+            return undefined;
         }
-        return undefined;
+
+        // 读取用户配置 / Read user settings
+        const config = vscode.workspace.getConfiguration('svc');
+        const colorChoice = config.get<string>('remoteFolderColor', 'green');
+        const badgeChar = config.get<string>('remoteFolderBadge', '☁');
+
+        // 解析 ThemeColor / Resolve ThemeColor
+        const themeColorId = SvcFileDecorationProvider.COLOR_MAP[colorChoice]
+            || SvcFileDecorationProvider.COLOR_MAP['green'];
+
+        return {
+            badge: badgeChar.slice(0, 2),  // VS Code badge 限制最长2字符 / badge max 2 chars
+            tooltip: isSshfsMount
+                ? `SVC 远程挂载 (sshfs) — ${uri.fsPath}`
+                : `SVC 虚拟文件系统 (svc://) — ${uri.path}`,
+            color: new vscode.ThemeColor(themeColorId)
+        };
+    }
+
+    dispose(): void {
+        this._onDidChangeFileDecorations.dispose();
     }
 }
 
@@ -161,7 +217,7 @@ export async function activate(context: vscode.ExtensionContext) {
     outputChannel.appendLine('✅ 已注册 svc:// 虚拟文件系统提供程序（回退用）');
 
     // 注册 FileDecorationProvider 赋予远程文件夹独特颜色标记
-    context.subscriptions.push(vscode.window.registerFileDecorationProvider(new SvcFileDecorationProvider()));
+    context.subscriptions.push(vscode.window.registerFileDecorationProvider(new SvcFileDecorationProvider(context)));
     outputChannel.appendLine('✅ 已注册远程文件颜色区分模块 (FileDecorationProvider)');
 
     try {

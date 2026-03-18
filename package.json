@@ -229,6 +229,37 @@
           "type": "boolean",
           "default": true,
           "description": "自动连接到上次使用的服务器"
+        },
+        "svc.remoteFolderColor": {
+          "type": "string",
+          "default": "green",
+          "enum": [
+            "green",
+            "blue",
+            "purple",
+            "orange",
+            "yellow",
+            "cyan",
+            "red",
+            "pink"
+          ],
+          "enumDescriptions": [
+            "绿色 (Green) — 默认，类似 untracked 新文件",
+            "蓝色 (Blue) — 类似修改中的资源",
+            "紫色 (Purple) — 幽静的远端科研识别色",
+            "橙色 (Orange) — 醒目的警示色调",
+            "黄色 (Yellow) — 高亮标记色",
+            "青色 (Cyan) — 清爽的冷色调",
+            "红色 (Red) — 强调远端边界感",
+            "粉色 (Pink) — 柔和的可爱风格"
+          ],
+          "description": "远程挂载文件夹在资源管理器中的标记颜色 (Remote folder decoration color in Explorer)"
+        },
+        "svc.remoteFolderBadge": {
+          "type": "string",
+          "default": "☁",
+          "maxLength": 2,
+          "description": "远程挂载文件夹的徽章字符，最长2字符 (Badge character for remote folders, max 2 chars)"
         }
       }
     },
