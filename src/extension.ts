@@ -7,7 +7,8 @@ import { ServerConfig } from './configManager';
 import { SFTPConnectionPool, SFTPConnection } from './sftpClient';
 import { SSHTerminalManager } from './sshTerminal';
 import { registerServerTreeView } from './serverTreeView';
-import { SVCFileSystemProvider } from './fileSystemProvider';
+// [清理 v0.2.1] 已移除 SVCFileSystemProvider import — svc:// 虚拟文件系统已被 sshfs 完全取代
+// [Cleanup v0.2.1] Removed SVCFileSystemProvider import — svc:// VFS fully replaced by sshfs
 import { ServerMonitorProvider } from './serverMonitor';
 import { SSHFSMounter } from './sshfsMounter';
 import { SSHConfigParser } from './sshConfigParser';
@@ -17,7 +18,8 @@ let sftpPool: SFTPConnectionPool;
 let outputChannel: vscode.OutputChannel;
 let statusBarItem: vscode.StatusBarItem;
 let terminalManager: SSHTerminalManager;
-let fileSystemProvider: SVCFileSystemProvider;
+// [清理 v0.2.1] 已移除 fileSystemProvider 变量 — 不再需要 svc:// VFS
+// [Cleanup v0.2.1] Removed fileSystemProvider variable — svc:// VFS no longer needed
 let monitorProvider: ServerMonitorProvider;
 let sshfsMounter: SSHFSMounter;
 
@@ -79,10 +81,11 @@ class SvcFileDecorationProvider implements vscode.FileDecorationProvider {
     provideFileDecoration(uri: vscode.Uri): vscode.ProviderResult<vscode.FileDecoration> {
         // 仅对 svc:// 协议 或 确认位于 sshfs 挂载根目录 /tmp/svc_mounts/ 下的 file:// 文件生效
         // Only decorate svc:// scheme OR file:// paths strictly under the sshfs mount root
-        const isSvcScheme = uri.scheme === 'svc';
+        // [清理 v0.2.1] 仅检测 sshfs 挂载路径，已移除 svc:// 协议检测
+        // [Cleanup v0.2.1] Only check sshfs mount path, removed svc:// scheme detection
         const isSshfsMount = uri.scheme === 'file' && uri.fsPath.startsWith('/tmp/svc_mounts/');
 
-        if (!isSvcScheme && !isSshfsMount) {
+        if (!isSshfsMount) {
             return undefined;
         }
 
@@ -97,9 +100,7 @@ class SvcFileDecorationProvider implements vscode.FileDecorationProvider {
 
         return {
             badge: badgeChar.slice(0, 2),  // VS Code badge 限制最长2字符 / badge max 2 chars
-            tooltip: isSshfsMount
-                ? `SVC 远程挂载 (sshfs) — ${uri.fsPath}`
-                : `SVC 虚拟文件系统 (svc://) — ${uri.path}`,
+            tooltip: `SVC 远程挂载 (sshfs) — ${uri.fsPath}`,
             color: new vscode.ThemeColor(themeColorId)
         };
     }
@@ -206,15 +207,8 @@ export async function activate(context: vscode.ExtensionContext) {
         );
     }
 
-    // ── 第二步：注册文件系统提供程序（保留 svc:// 作为回退）──────────────────────────────────
-    // Step 2: Register FileSystemProvider (keep svc:// as fallback)
-    fileSystemProvider = new SVCFileSystemProvider();
-    fileSystemProvider.setOutputChannel(outputChannel);
-    context.subscriptions.push(vscode.workspace.registerFileSystemProvider('svc', fileSystemProvider, {
-        isCaseSensitive: true,
-        isReadonly: false
-    }));
-    outputChannel.appendLine('✅ 已注册 svc:// 虚拟文件系统提供程序（回退用）');
+    // [清理 v0.2.1] 已移除 svc:// FileSystemProvider 注册 — 所有挂载均走 sshfs → file://
+    // [Cleanup v0.2.1] Removed svc:// FileSystemProvider registration — all mounts use sshfs → file://
 
     // 注册 FileDecorationProvider 赋予远程文件夹独特颜色标记
     context.subscriptions.push(vscode.window.registerFileDecorationProvider(new SvcFileDecorationProvider(context)));
@@ -282,9 +276,8 @@ export async function activate(context: vscode.ExtensionContext) {
         outputChannel.appendLine(`⚠️ 恢复连接状态失败 (非致命): ${restoreErr}`);
     }
 
-    // 无论是否有连接需要恢复，都标记连接恢复完成
-    // Signal connection restore complete regardless of result
-    fileSystemProvider.signalConnectionReady();
+    // [清理 v0.2.1] 已移除 fileSystemProvider.signalConnectionReady() — 不再有 svc:// VFS
+    // [Cleanup v0.2.1] Removed fileSystemProvider.signalConnectionReady() — no more svc:// VFS
 
     if (activeConnections.size > 0) {
         const firstConn = Array.from(activeConnections.values())[0];
@@ -514,8 +507,6 @@ export async function activate(context: vscode.ExtensionContext) {
                     Array.from(activeConnections.values()).map(c => c.workspaceUri)
                 );
                 const svcFolders = vscode.workspace.workspaceFolders?.filter(f => {
-                    // 兼容 svc:// 旧方案（回退）/ Legacy svc:// fallback
-                    if (f.uri.scheme === 'svc') { return true; }
                     // 通过 workspaceUri 精确匹配活跃连接 / Exact match via activeConnections
                     if (activeWorkspaceUris.has(f.uri.toString())) { return true; }
                     // 通过路径前缀识别已断开但仍保留的挂载目录
@@ -747,23 +738,6 @@ export async function activate(context: vscode.ExtensionContext) {
                 // Extract the filesystem path from cwd
                 let cwdFsPath: string | undefined;
                 if (termOpts?.cwd instanceof vscode.Uri) {
-                    // 兼容 svc:// 旧方案：authority 即 host
-                    if (termOpts.cwd.scheme === 'svc') {
-                        const host = termOpts.cwd.authority;
-                        const remotePath = termOpts.cwd.path;
-                        for (const [, conn] of activeConnections) {
-                            if (conn.server.host === host) {
-                                terminal.dispose();
-                                outputChannel.appendLine(`🔄 [svc://] 拦截终端，重定向到 SSH: ${conn.server.name} -> ${remotePath}`);
-                                isRedirectingTerminal = true;
-                                try {
-                                    (await terminalManager.createTerminal(conn.server, remotePath, outputChannel)).show();
-                                } finally { isRedirectingTerminal = false; }
-                                return;
-                            }
-                        }
-                        return;
-                    }
                     cwdFsPath = termOpts.cwd.fsPath;
                 } else if (typeof termOpts?.cwd === 'string') {
                     cwdFsPath = termOpts.cwd;
@@ -808,8 +782,7 @@ export async function activate(context: vscode.ExtensionContext) {
                     // 仅当工作区文件夹全都在 sshfs 挂载目录下时拦截默认终端
                     // Only intercept if all workspace folders are under sshfs mount dirs
                     const allAreMounts = allFolders.length > 0 && allFolders.every(
-                        f => f.uri.scheme === 'svc' ||
-                            mountPoints.some(mp => f.uri.fsPath === mp || f.uri.fsPath.startsWith(mp + '/'))
+                        f => mountPoints.some(mp => f.uri.fsPath === mp || f.uri.fsPath.startsWith(mp + '/'))
                     );
                     if (allAreMounts && activeConnections.size === 1) {
                         const conn = Array.from(activeConnections.values())[0];
@@ -872,40 +845,30 @@ export async function activate(context: vscode.ExtensionContext) {
                 let connection: ConnectionContext | undefined;
                 let remotePath: string;
 
-                if (targetUri.scheme === 'svc') {
-                    // 旧方案兼容：svc:// URI，authority 即 host
-                    // Legacy svc:// URI support: authority is host
-                    const host = targetUri.authority;
-                
-                    for (const conn of activeConnections.values()) {
-                        if (conn.server.host === host) { connection = conn; break; }
-                    }
-                    // targetUri.path 在 VS Code 内部已是解码后的原始路径（含中文）
-                    remotePath = targetUri.path;
-                } else if (targetUri.scheme === 'file') {
-                    // 新方案：file:// URI，通过 mountPoint 前缀在 activeConnections 中反查
-                    // New: file:// URI — reverse-lookup via mountPoint prefix in activeConnections
-                    const fsPath = targetUri.fsPath;
-                    for (const conn of activeConnections.values()) {
-                        if (!conn.mountPoint) { continue; }
-                        if (fsPath === conn.mountPoint || fsPath.startsWith(conn.mountPoint + '/') || fsPath.startsWith(conn.mountPoint + path.sep)) {
-                            connection = conn;
-                            // 将本地路径映射回远程路径
-                            // Map local path back to remote path
-                            const rel = fsPath.slice(conn.mountPoint.length);
-                            remotePath = rel ? conn.remotePath.replace(/\/$/, '') + rel : conn.remotePath;
-                            break;
-                        }
-                    }
-                    if (!connection) {
-                        vscode.window.showWarningMessage('请在 SVC 远程挂载目录中的文件上使用此命令');
-                        return;
-                    }
-                    remotePath = remotePath!;
-                } else {
-                    vscode.window.showWarningMessage('请在 SVC 远程文件（svc:// 或 file://）上执行此操作');
+                // [清理 v0.2.1] 已移除 svc:// 分支，仅保留 file:// 通过 mountPoint 反查
+                // [Cleanup v0.2.1] Removed svc:// branch, only file:// via mountPoint lookup
+                if (targetUri.scheme !== 'file') {
+                    vscode.window.showWarningMessage('请在 SVC 远程挂载目录中的文件上使用此命令');
                     return;
                 }
+
+                const fsPath = targetUri.fsPath;
+                for (const conn of activeConnections.values()) {
+                    if (!conn.mountPoint) { continue; }
+                    if (fsPath === conn.mountPoint || fsPath.startsWith(conn.mountPoint + '/') || fsPath.startsWith(conn.mountPoint + path.sep)) {
+                        connection = conn;
+                        // 将本地路径映射回远程路径
+                        // Map local path back to remote path
+                        const rel = fsPath.slice(conn.mountPoint.length);
+                        remotePath = rel ? conn.remotePath.replace(/\/$/, '') + rel : conn.remotePath;
+                        break;
+                    }
+                }
+                if (!connection) {
+                    vscode.window.showWarningMessage('请在 SVC 远程挂载目录中的文件上使用此命令');
+                    return;
+                }
+                remotePath = remotePath!;
 
                 // 格式1: 详细上下文格式（最适合 AI 提示）
                 let aiContextPath = '';
@@ -924,11 +887,10 @@ export async function activate(context: vscode.ExtensionContext) {
                         scpPath = `${server.username}@${server.host}:${remotePath}`;
                     }
                 } else {
-                    // connection 为 undefined 时（如 svc:// 找不到匹配），显示通用信息
+                    // connection 为 undefined 时显示通用信息
                     // When connection is unavailable, show generic info
-                    const displayHost = targetUri.scheme === 'svc' ? targetUri.authority : '(unknown host)';
-                    aiContextPath = `[Host: ${displayHost}] \nPath: ${remotePath}`;
-                    scpPath = `${displayHost}:${remotePath}`;
+                    aiContextPath = `[Host: unknown] \nPath: ${remotePath}`;
+                    scpPath = `(unknown):${remotePath}`;
                 }
 
                 // 格式2: 纯远程路径（无 host）
@@ -1125,10 +1087,8 @@ export async function deactivate() {
         outputChannel.appendLine(`❌ 断开连接失败: ${error}`);
     }
 
-    // 清理 FileSystemProvider
-    if (fileSystemProvider) {
-        fileSystemProvider.clearConnection();
-    }
+    // [清理 v0.2.1] 已移除 fileSystemProvider.clearConnection() — 不再有 svc:// VFS
+    // [Cleanup v0.2.1] Removed fileSystemProvider.clearConnection() — no more svc:// VFS
 
     // 释放资源
     if (terminalManager) {
